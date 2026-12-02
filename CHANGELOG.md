@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`db status` and `db migrate --dry` say what a baseline would skip.** For a database with
+  tables and no history, `status` names the version they match, and both list each version with
+  code the baseline records without running it (winter-ppa 2.0.2 — with 2.0.1 nothing is said).
+
 ## [4.8.0] — 2026-11-24
 
 ### Added

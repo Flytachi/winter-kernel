@@ -716,6 +716,9 @@ final class Db extends Cmd
             foreach ($marked as $v) {
                 self::printBadge($v->version, 'BASELINE', 34, 32);
             }
+            foreach ($match['warnings'] ?? [] as $w) {
+                self::printWarning($w);
+            }
             $pending = array_slice($status['versions'], $match['matched']);
         }
         foreach ($pending as $v) {
@@ -904,7 +907,8 @@ final class Db extends Cmd
                 continue;
             }
             try {
-                $st = PpaSchema::migrator($db, new NullLogger())->status();
+                $migrator = PpaSchema::migrator($db, new NullLogger());
+                $st = $migrator->status();
                 foreach ($st['versions'] as $v) {
                     $row = $st['rows'][$v->version] ?? null;
                     $state = $row['state'] ?? 'pending';
@@ -921,10 +925,18 @@ final class Db extends Cmd
                 foreach ($st['problems'] as $p) {
                     self::printWarning($p);
                 }
+                $match = $st['state'] === 'unversioned' && $st['problems'] === []
+                    ? $migrator->baselineMatch($st['versions'])
+                    : null;
+                foreach ($match['warnings'] ?? [] as $w) {
+                    self::printWarning($w);
+                }
                 self::printInfo(match ($st['state']) {
                     'fresh' => 'A fresh database: `db migrate` creates it at the last version at once.',
-                    'unversioned' => 'Tables without a history: `db migrate` records the version they match '
-                        . 'as baseline.',
+                    'unversioned' => ($match['matched'] ?? 0) > 0
+                        ? 'Tables without a history: they match ' . $st['versions'][$match['matched'] - 1]->version
+                            . ' — `db migrate` records it as baseline with the ones before it, and applies the rest.'
+                        : 'Tables without a history that match none of the versions — `db migrate --dry` says why.',
                     'behind' => count($st['pending']) . ' version(s) pending — `call db migrate`.',
                     'current' => 'Up to date.',
                     default => 'No versions.',
