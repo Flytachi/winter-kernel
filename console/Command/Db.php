@@ -19,6 +19,7 @@ use Flytachi\Winter\Kernel\Ppa\ConsoleLogger;
 use Flytachi\Winter\Kernel\Ppa\PpaSchema;
 use Flytachi\Winter\Ppa\Schema\RenamedFromCleaner;
 use Flytachi\Winter\Ppa\Schema\SchemaCheck;
+use Flytachi\Winter\Ppa\Schema\SchemaException;
 use Flytachi\Winter\Ppa\Schema\SchemaMigrator;
 use Flytachi\Winter\Ppa\Schema\SchemaModel;
 use Flytachi\Winter\Ppa\Schema\SchemaSnapshot;
@@ -76,10 +77,12 @@ final class Db extends Cmd
             case 'snapshot':
                 match ($sub = $this->args['arguments'][2] ?? '') {
                     'clean' => $this->snapshotClean(),
+                    'reinit' => $this->snapshotReinit(),
                     '', 'custom' => $this->snapshot(),
                     'help' => self::help(),
                     default => self::printWarning(
-                        "Unknown 'db snapshot {$sub}': snapshot, snapshot custom <name>, snapshot clean."
+                        "Unknown 'db snapshot {$sub}': snapshot, snapshot custom <name>, snapshot clean, "
+                            . 'snapshot reinit.'
                     ),
                 };
                 break;
@@ -722,6 +725,12 @@ final class Db extends Cmd
             $pending = array_slice($status['versions'], $match['matched']);
         }
         foreach ($pending as $v) {
+            if ($v->version === ($status['checkpoint'] ?? null)) {
+                self::printInfo("{$v->label()} replaces the versions this database applied: taken as a checkpoint, "
+                    . 'nothing of it run.');
+                self::printBadge($v->version, 'CHECKPOINT', 34, 32);
+                continue;
+            }
             self::printLabel($v->label() . ($v->hasCode() ? '   + code: before() / after()' : ''), 36);
             foreach (SchemaSql::plan($v->changes, $driver) as ['change' => $c, 'sql' => $sql]) {
                 if ($sql === []) {
@@ -887,6 +896,100 @@ final class Db extends Cmd
         }
     }
 
+    /**
+     * `call db snapshot reinit [--db=] [--name=] [--dry] [--yes]` — the versions of a database
+     * become one: the whole schema, listing what it replaces with their checksums. A database
+     * that applied them all takes it as a checkpoint; one behind it is refused by `migrate`.
+     * Written for every database or none: the entities must match the last version, with no
+     * #[RenamedFrom] left that the history recorded (`snapshot clean`).
+     */
+    private function snapshotReinit(): void
+    {
+        if (!method_exists(SchemaSnapshot::class, 'reinit')) {
+            self::fail('db snapshot reinit needs winter-ppa 2.0.3 — composer update flytachi/winter-ppa');
+        }
+        $only = $this->args['options']['db'] ?? null;
+        $name = $this->args['options']['name'] ?? null;
+        $dry = isset($this->args['options']['dry']);
+        $plans = [];
+        $refused = false;
+        foreach ($this->schemaDatabases() as $db) {
+            if ($only !== null && strcasecmp($only, $db['name']) !== 0) {
+                continue;
+            }
+            if (!$db['dir']->exists()) {
+                continue;
+            }
+            self::printLabel(self::header($db), 34);
+            $diff = SchemaSnapshot::diff($db['dir'], $db['tables'], $db['driver'], extensions: $db['extensions']);
+            $why = [];
+            if ($diff->errors !== [] || !$diff->isEmpty()) {
+                $why[] = 'The entities differ from the last version — `call db snapshot` records them first.';
+            }
+            if ($diff->stale !== []) {
+                $why[] = 'The entities keep a #[RenamedFrom] the history recorded, which the reinit does not list — '
+                    . '`call db snapshot clean` first.';
+            }
+            if ($why === []) {
+                try {
+                    $plan = SchemaSnapshot::reinit($db['dir'], $db['driver'], $name);
+                } catch (SchemaException $e) {
+                    $why[] = $e->getMessage();
+                }
+            }
+            if ($why !== []) {
+                foreach ($why as $w) {
+                    self::printWarning($w);
+                }
+                self::printBadge('reinit', 'NOT WRITTEN', 34, 31);
+                $refused = true;
+                continue;
+            }
+            $first = $plan['replaces'][0];
+            $last = end($plan['replaces']);
+            self::printInfo("{$first['version']}_{$first['name']} … {$last['version']}_{$last['name']} ("
+                . count($plan['replaces']) . " versions) become {$plan['version']}_{$plan['name']}: the whole schema, "
+                . 'the versions it replaces listed.');
+            if ($plan['code'] !== []) {
+                self::printInfo('Their code goes with them: ' . implode(', ', $plan['code']) . '.');
+            }
+            self::printWarning("A database not at {$last['version']} yet cannot migrate past {$plan['version']}: "
+                . "bring every database to {$last['version']} first.");
+            $plans[] = [$db, $plan];
+        }
+        if ($refused) {
+            self::fail('db snapshot reinit: nothing was written (see above).');
+        }
+        if ($plans === []) {
+            self::printWarning('No database has a schema history — nothing to reinit.');
+            return;
+        }
+        if ($dry) {
+            self::printBadge('reinit', 'DRY — nothing written', 34, 33);
+            return;
+        }
+        if (!isset($this->args['options']['yes'])) {
+            if (!defined('STDIN') || !stream_isatty(STDIN)) {
+                self::fail('db snapshot reinit removes versions: confirm with --yes (there is no terminal to ask).');
+            }
+            echo "  Replace the versions? [y/N] ";
+            $answer = strtolower(trim((string) fgets(STDIN)));
+            if ($answer !== 'y' && $answer !== 'yes') {
+                self::printInfo('Nothing written.');
+                return;
+            }
+        }
+        foreach ($plans as [$db, $plan]) {
+            $folder = PpaSchema::DIR . "/{$db['name']}/";
+            $written = SchemaSnapshot::writeReinit($db['dir'], $plan, $db['driver']);
+            foreach ($written['files'] as $file) {
+                self::printBadge($folder . substr($file, strlen($db['dir']->path) + 1), 'WRITTEN', 34, 32);
+            }
+            $gone = count(array_filter($written['removed'], static fn(string $f): bool => str_ends_with($f, '.json')));
+            self::printBadge($folder, "REMOVED {$gone} version(s)", 34, 32);
+        }
+    }
+
     /** `call db status` — versions applied and pending, and whether the entities moved on. */
     private function status(): void
     {
@@ -930,6 +1033,10 @@ final class Db extends Cmd
                     : null;
                 foreach ($match['warnings'] ?? [] as $w) {
                     self::printWarning($w);
+                }
+                if (($st['checkpoint'] ?? null) !== null && $st['problems'] === []) {
+                    self::printInfo("{$st['checkpoint']} replaces the versions this database applied: `db migrate` "
+                        . 'takes it as a checkpoint, nothing of it run.');
                 }
                 self::printInfo(match ($st['state']) {
                     'fresh' => 'A fresh database: `db migrate` creates it at the last version at once.',
@@ -1046,6 +1153,7 @@ final class Db extends Cmd
         self::printBadge('snapshot', 'record the entities as a new schema version (ppa/<Config>/)', $cl, 36);
         self::printBadge('snapshot custom <name>', 'the same, with a class for what the kernel cannot do', $cl, 36);
         self::printBadge('snapshot clean', 'remove the #[RenamedFrom] the history already recorded', $cl, 36);
+        self::printBadge('snapshot reinit', 'the versions become one, the whole schema (asks; --yes)', $cl, 36);
         self::printBadge('status', 'schema versions applied and pending, entities vs the last version', $cl, 36);
         self::printLabel("Commands", $cl);
 
@@ -1067,7 +1175,8 @@ final class Db extends Cmd
         self::printKeyValue("", "  extension:<name> — an extension no longer declared", 20, $cl, 36);
         self::printKeyValue("--keep=<t.c,…>", "snapshot: columns gone, kept in the database", 20, $cl, 36);
         self::printKeyValue("--db=<Config>", "snapshot / status: one database (its config class)", 20, $cl, 36);
-        self::printKeyValue("--dry", "snapshot / clean / migrate: show, change nothing", 20, $cl, 36);
+        self::printKeyValue("--dry", "snapshot / clean / reinit / migrate: show, change nothing", 20, $cl, 36);
+        self::printKeyValue("--yes", "reinit: no question (scripts, CI)", 20, $cl, 36);
         self::printInfo("With ppa/<Config>/ a database migrates by its versions; without, by create-if-missing.");
         self::printLabel("Options", $cl);
 
@@ -1085,6 +1194,7 @@ final class Db extends Cmd
         self::printInfo("call db snapshot --drop=orders.legacy_code");
         self::printInfo("call db snapshot custom change_order_id");
         self::printInfo("call db snapshot clean --dry");
+        self::printInfo("call db snapshot reinit --dry");
         self::printInfo("call db status");
         self::printInfo("call db migrate --dry");
         self::printLabel("Examples", $cl);

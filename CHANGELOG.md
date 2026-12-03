@@ -6,11 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.8.1] — 2026-12-04
+
 ### Added
 
 - **`db status` and `db migrate --dry` say what a baseline would skip.** For a database with
   tables and no history, `status` names the version they match, and both list each version with
   code the baseline records without running it (winter-ppa 2.0.2 — with 2.0.1 nothing is said).
+- **`call db snapshot reinit`** (winter-ppa 2.0.3): the versions of a database become one,
+  `V<n+1>_reinit` — the whole schema, the versions it replaces listed with their checksums; the
+  versions and their code go. It asks before (`--yes` for scripts and CI; with no terminal and
+  no `--yes` it refuses), `--dry` shows it, `--db=` and `--name=` as for `snapshot`. Refused, and
+  nothing written for any database, while the entities differ from the last version or keep a
+  `#[RenamedFrom]` the history recorded (`snapshot clean` first). `migrate` takes it as a
+  checkpoint where every version it replaces was applied — `CHECKPOINT`, nothing run — and
+  refuses a database behind it, as `migrate --dry` (`WOULD FAIL`) and `status` say before;
+  `status` shows `✔ … checkpoint`. With an older winter-ppa the command says what it needs and
+  ends with 1; the kernel keeps requiring `^2.0`.
 
 ## [4.8.0] — 2026-11-24
 
@@ -851,7 +863,8 @@ boot.
 7. Optionally, regenerate the Docker files with `call cfg docker -f` to move to the
    `flytachi/winter` image.
 
-[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.0...HEAD
+[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...HEAD
+[4.8.1]: https://github.com/flytachi/winter-kernel/compare/v4.8.0...v4.8.1
 [4.8.0]: https://github.com/flytachi/winter-kernel/compare/v4.7.2...v4.8.0
 [4.7.2]: https://github.com/flytachi/winter-kernel/compare/v4.7.1...v4.7.2
 [4.7.1]: https://github.com/flytachi/winter-kernel/compare/v4.7.0...v4.7.1
