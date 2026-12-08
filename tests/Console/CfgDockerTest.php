@@ -68,6 +68,12 @@ final class CfgDockerTest extends TestCase
         // The runtime — Swoole, extensions, user, entrypoint — comes with the image.
         self::assertStringContainsString('FROM flytachi/winter:', (string) file_get_contents($this->project . '/Dockerfile'));
         self::assertDirectoryDoesNotExist($this->project . '/docker');
+        // AI assistants' guides and settings are the developer's, not the running application's.
+        $ignore = (string) file_get_contents($this->project . '/.dockerignore');
+        self::assertMatchesRegularExpression('/^AGENTS\.md$/m', $ignore);
+        self::assertMatchesRegularExpression('/^CLAUDE\.md$/m', $ignore);
+        self::assertMatchesRegularExpression('/^\.claude$/m', $ignore);
+        self::assertMatchesRegularExpression('/^\.cursor$/m', $ignore);
     }
 
     public function test_a_second_run_keeps_what_was_edited(): void

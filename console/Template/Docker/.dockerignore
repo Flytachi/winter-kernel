@@ -13,6 +13,12 @@
 *.project
 .settings
 
+# AI assistants — their guides and settings: for developing, not for the running application
+AGENTS.md
+CLAUDE.md
+.claude
+.cursor
+
 # Dependencies (composer)
 vendor
 

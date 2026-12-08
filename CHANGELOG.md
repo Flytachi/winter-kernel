@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.8.3] — 2026-12-09
+
+### Changed
+
+- **The `.dockerignore` of `call cfg docker` leaves out what AI assistants use:** `AGENTS.md`,
+  `CLAUDE.md`, `.claude/` and `.cursor/` — their guides and settings are for developing, not
+  for the running application, and stay out of the image (a build copies the folder on
+  disk, whatever git keeps).
+
 ## [4.8.2] — 2026-12-09
 
 ### Added
@@ -892,7 +901,8 @@ boot.
 7. Optionally, regenerate the Docker files with `call cfg docker -f` to move to the
    `flytachi/winter` image.
 
-[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.2...HEAD
+[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.3...HEAD
+[4.8.3]: https://github.com/flytachi/winter-kernel/compare/v4.8.2...v4.8.3
 [4.8.2]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...v4.8.2
 [4.8.1]: https://github.com/flytachi/winter-kernel/compare/v4.8.0...v4.8.1
 [4.8.0]: https://github.com/flytachi/winter-kernel/compare/v4.7.2...v4.8.0
