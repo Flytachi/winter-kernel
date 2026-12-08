@@ -49,15 +49,16 @@ final class Complete extends Cmd
 
         // --- cfg ---
         'cfg' => [
-            'init:initialize project (.env + key)',
             'key:manage WINTER_KEY',
             'env:manage .env file',
             'docker:scaffold Docker files (default: fpm)',
             'completion:install shell tab completion',
+            'ai:connect AI assistants to the guides',
         ],
         'cfg key'        => ['-g:generate WINTER_KEY', '-s:show current key'],
         'cfg env'        => ['-i:create .env from template', '-s:show loaded env vars', '--file:show raw .env file'],
         'cfg docker'     => ['-f:overwrite files that are already there'],
+        'cfg ai'         => ['--dry:show, write nothing'],
         'cfg completion' => ['-i:install globally (once per machine)', '-if:force reinstall', '-f:force flag'],
 
         // --- run ---

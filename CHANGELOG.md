@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`call cfg ai` — AI assistants (Claude Code, Codex, Cursor) read the guides of
+  `flytachi/winter-ai`.** It installs the package into `require-dev` (asked, `[Y/n]`), writes
+  `AGENTS.md` — which makes the assistant read `vendor/flytachi/winter-ai/INDEX.md`, the
+  namespaces of the project's `composer.json` listed under "This project" — and `CLAUDE.md`
+  with `@AGENTS.md`. A file of the developer's own is kept, the lines to add are shown; run
+  again, both read `CONNECTED`. Without a terminal it says what to run and ends with 1;
+  `WINTER_AI=1` installs without asking; `--dry` shows it.
+- **A new project asks two questions** — the setup `composer create-project flytachi/winter`
+  runs: "Generate Docker files?" and "Add guides for AI assistants?", both `[y/N]`: Enter is a
+  no, so nothing appears that was not asked for. What was left is named at the end
+  ("Later, if you want them: call cfg docker · call cfg ai"). Without a terminal nothing is
+  asked; `WINTER_DOCKER=1` / `WINTER_AI=1` say yes ahead. A Composer that fails does not
+  stop the project.
+
+### Changed
+
+- **The setup is one line per step:** `composer.json [PROJECT my-app]`, `.env`,
+  `WINTER_KEY [GENERATED]` and "Start it: ./call run dev" — no "Old key (empty)", and the
+  new key is no longer printed: it is in `.env`. `call cfg key -g` prints as before.
+- **The setup changes nothing that is there:** the project is renamed only while
+  `composer.json` still has the skeleton's name (`flytachi/winter`), and `WINTER_KEY` is
+  generated only while there is none — run in a living project, it used to rename it and
+  replace its key. It is no longer listed in `call cfg` help and completion: it is the
+  installer's step, not a command of its own.
+
 ## [4.8.1] — 2026-12-04
 
 ### Added
