@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.8.2] — 2026-12-09
+
 ### Added
 
 - **`call cfg ai` — AI assistants (Claude Code, Codex, Cursor) read the guides of
@@ -890,7 +892,8 @@ boot.
 7. Optionally, regenerate the Docker files with `call cfg docker -f` to move to the
    `flytachi/winter` image.
 
-[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...HEAD
+[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.2...HEAD
+[4.8.2]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...v4.8.2
 [4.8.1]: https://github.com/flytachi/winter-kernel/compare/v4.8.0...v4.8.1
 [4.8.0]: https://github.com/flytachi/winter-kernel/compare/v4.7.2...v4.8.0
 [4.7.2]: https://github.com/flytachi/winter-kernel/compare/v4.7.1...v4.7.2
