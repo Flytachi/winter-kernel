@@ -266,12 +266,19 @@ final class ServeFrontendProgramTest extends TestCase
         self::assertTrue($this->start('pages'), $this->log());
         $program = $this->program();
 
-        $echo = $this->echoed($this->send($this->http(), 'GET', '/x', ['Host' => 'shop.example:8000', 'X-Forwarded-For' => '203.0.113.9']));
+        $echo = $this->echoed($this->send($this->http(), 'GET', '/x', [
+            'Host' => 'shop.example:8000',
+            'X-Forwarded-For' => '203.0.113.9',
+            'Keep-Alive' => 'timeout=99',
+        ]));
         self::assertSame("localhost:{$program['port']}", $echo['host'], 'a development server refuses names it does not know');
         self::assertSame('shop.example:8000', $echo['xfhost']);
         self::assertSame('203.0.113.9, 127.0.0.1', $echo['xff']);
         self::assertSame('http', $echo['xfproto']);
-        self::assertNotSame('close', $echo['connection'], 'hop-by-hop headers stay here');
+        // A hop-by-hop header of the client's stays here. Not checked on `Connection`: the
+        // proxy's own client may send one of its own — Swoole 6.3 sends `close` for a
+        // connection without keep-alive — so `Keep-Alive`, which Swoole never adds.
+        self::assertSame('', $echo['keepalive'], 'hop-by-hop headers stay here');
     }
 
     public function test_a_body_the_program_compressed_reaches_the_client_whole(): void

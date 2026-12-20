@@ -80,6 +80,7 @@ $server->on('request', static function (Swoole\Http\Request $req, Swoole\Http\Re
         'xfhost' => $req->header['x-forwarded-host'] ?? '',
         'forwarded' => $req->header['x-winter-forwarded'] ?? '',
         'connection' => $req->header['connection'] ?? '',
+        'keepalive' => $req->header['keep-alive'] ?? '',
         'type' => $req->header['content-type'] ?? '',
         'length' => strlen((string) $req->rawContent()),
         'files' => array_keys($req->files ?? []),
