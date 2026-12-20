@@ -18,6 +18,12 @@ All notable changes to this project are documented here. The format follows
   missed a duplicate whose other copy failed. Now, while an element has errors, only the
   elements' errors are reported; the list's constraints run on the whole list once its
   elements pass.
+- **Processes and daemon workers on Swoole 6.3.1+.** From 6.3.1 Swoole disables
+  `pcntl_signal()` inside a coroutine, and the coroutine engine called it there to ignore
+  `SIGPIPE` — a warning, the signal left as it was, and under a strict error handler the
+  process never reached its body. The engine now ignores `SIGPIPE` before the coroutine
+  starts; the disposition belongs to the process, so nothing else changes. Verified on
+  Swoole 6.2, 6.3.0 and 6.3.1.
 
 ## [4.8.4] — 2026-12-20
 

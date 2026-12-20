@@ -55,6 +55,14 @@ final class SwooleEngine implements ProcessEngine
         $error = null;
         $this->onForceExit = $onForceExit;
 
+        // A broken pipe must not kill a long-lived process; handle EPIPE in code. Set
+        // before the coroutine starts, not inside it: from Swoole 6.3.1 `pcntl_signal()`
+        // is disabled within a coroutine — a warning, and the signal left as it was. A
+        // disposition belongs to the process, so it holds in the coroutine all the same.
+        if (function_exists('pcntl_signal')) {
+            pcntl_signal(SIGPIPE, SIG_IGN);
+        }
+
         \Swoole\Coroutine\run(function () use ($body, $signals, $onHeartbeat, &$error): void {
             $this->bodyCid = \Swoole\Coroutine::getCid();
 
@@ -65,10 +73,6 @@ final class SwooleEngine implements ProcessEngine
                 }
             }
 
-            // A broken pipe must not kill a long-lived process; handle EPIPE in code.
-            if (function_exists('pcntl_signal')) {
-                pcntl_signal(SIGPIPE, SIG_IGN);
-            }
             foreach ($signals as $signo => $handler) {
                 \Swoole\Process::signal($signo, $handler);
             }
