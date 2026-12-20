@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.8.4] — 2026-12-20
+
+### Fixed
+
+- **A field of a `#[RequestQuery]` object is found by its snake_case and kebab-case name
+  too, as a `#[RequestParam]` argument is:** `$productId` reads `?productId=`,
+  `?product_id=` and `?product-id=`; the exact name is looked up first. Before, the object
+  matched exact names only, so `?product_id=999` was silently dropped — the field took its
+  default and a filter moved from `#[RequestParam]` arguments into an object stopped
+  applying, with no error. The same holds for an object nested in the query
+  (`?range[min_price]=`). A request body (`#[RequestJson]`, `#[RequestForm]`, …) keeps
+  exact names.
+
 ## [4.8.3] — 2026-12-09
 
 ### Changed
@@ -901,7 +914,8 @@ boot.
 7. Optionally, regenerate the Docker files with `call cfg docker -f` to move to the
    `flytachi/winter` image.
 
-[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.3...HEAD
+[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.4...HEAD
+[4.8.4]: https://github.com/flytachi/winter-kernel/compare/v4.8.3...v4.8.4
 [4.8.3]: https://github.com/flytachi/winter-kernel/compare/v4.8.2...v4.8.3
 [4.8.2]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...v4.8.2
 [4.8.1]: https://github.com/flytachi/winter-kernel/compare/v4.8.0...v4.8.1

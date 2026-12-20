@@ -661,7 +661,7 @@ final class ParameterResolver
             return (object) $data;
         }
         if ($typeName !== null && class_exists($typeName)) {
-            return self::hydrateFromArray($data, $typeName, '', $withConstraints);
+            return self::hydrateFromArray($data, $typeName, '', $withConstraints, queryNames: true);
         }
         throw new LogicException(sprintf(
             "Request query string parameter '\$%s' has unsupported type '%s'",
@@ -738,6 +738,10 @@ final class ParameterResolver
      * When $validate=true, also runs #[Constraint] checks on #[ListOf] elements
      * in one combined pass — so structural and constraint errors are reported together.
      *
+     * With $queryNames (the query string), a field is also found by its snake_case and
+     * kebab-case name, as #[RequestParam] finds it: `$productId` reads `?productId=`,
+     * `?product_id=` and `?product-id=`. A body keeps exact names.
+     *
      * @template T of object
      * @param class-string<T> $typeName
      * @return T
@@ -748,6 +752,7 @@ final class ParameterResolver
         string $typeName,
         string $prefix = '',
         bool $validate = false,
+        bool $queryNames = false,
     ): object {
         $errors = [];
         $args   = [];
@@ -758,7 +763,8 @@ final class ParameterResolver
             $pTypeName = $pType?->getName();
             $key       = $prefix !== '' ? "$prefix.$name" : $name;
 
-            if (!array_key_exists($name, $data)) {
+            $field = self::presentKey($data, $name, $queryNames);
+            if ($field === null) {
                 if ($param->isDefaultValueAvailable()) {
                     $args[] = $param->getDefaultValue();
                 } elseif ($pType?->allowsNull()) {
@@ -769,7 +775,7 @@ final class ParameterResolver
                 continue;
             }
 
-            $val = $data[$name];
+            $val = $data[$field];
 
             if ($val === null) {
                 $args[] = null;
@@ -787,7 +793,7 @@ final class ParameterResolver
                     continue;
                 }
                 try {
-                    $args[] = self::hydrateFromArray($val, $pTypeName, $key, $validate);
+                    $args[] = self::hydrateFromArray($val, $pTypeName, $key, $validate, $queryNames);
                 } catch (ValidationException $e) {
                     self::mergeErrors($errors, $e->getErrors());
                     $args[] = null;
@@ -814,7 +820,7 @@ final class ParameterResolver
                         continue;
                     }
                     try {
-                        $obj = self::hydrateFromArray($item, $elementClass, "{$key}[$i]", $validate);
+                        $obj = self::hydrateFromArray($item, $elementClass, "{$key}[$i]", $validate, $queryNames);
                         if ($validate) {
                             self::runValidation($obj, "{$key}[$i]");
                         }
@@ -1107,6 +1113,26 @@ final class ParameterResolver
     }
 
     // ── Misc helpers ──────────────────────────────────────────────────────────
+
+    /**
+     * The key $data holds the field under, or null when it is absent. The exact name is
+     * looked up first; with $queryNames, then the snake_case and kebab-case ones.
+     */
+    private static function presentKey(array $data, string $name, bool $queryNames): ?string
+    {
+        if (array_key_exists($name, $data)) {
+            return $name;
+        }
+        if (!$queryNames) {
+            return null;
+        }
+        foreach ([Tool::camelToSnake($name), Tool::camelToKebab($name)] as $variant) {
+            if ($variant !== $name && array_key_exists($variant, $data)) {
+                return $variant;
+            }
+        }
+        return null;
+    }
 
     private static function isCastableClass(string $typeName): bool
     {

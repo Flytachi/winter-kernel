@@ -141,6 +141,19 @@ class RequestJsonTest extends TestCase
         );
     }
 
+    // ── Field names ───────────────────────────────────────────────────────────
+
+    public function test_body_keeps_exact_field_names(): void
+    {
+        // Only the query string also reads snake_case and kebab-case names.
+        try {
+            $this->resolve('asDto', '{"min_price":5,"maxPrice":9}');
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertSame(['minPrice' => ['is required']], $e->getErrors());
+        }
+    }
+
     // ── array ─────────────────────────────────────────────────────────────────
 
     public function test_array_parsed(): void

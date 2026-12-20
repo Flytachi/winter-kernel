@@ -63,6 +63,30 @@ class Query_ConstrainedDto
     ) {}
 }
 
+class Query_RangeDto
+{
+    public function __construct(
+        public readonly ?int $minPrice = null,
+    ) {}
+}
+
+class Query_NamesDto
+{
+    public function __construct(
+        #[Min(1)]
+        public readonly ?int           $productId = null,
+        public readonly ?string        $sortBy    = null,
+        public readonly ?Query_RangeDto $range    = null,
+    ) {}
+}
+
+class Query_RequiredNameDto
+{
+    public function __construct(
+        public readonly int $productId,
+    ) {}
+}
+
 // ── Fixture controller ────────────────────────────────────────────────────────
 
 class RequestQueryFixture
@@ -73,6 +97,8 @@ class RequestQueryFixture
     public function asTyped(#[RequestQuery] Query_TypedDto $dto): void {}
     public function asRequired(#[RequestQuery] Query_RequiredDto $dto): void {}
     public function asConstrained(#[RequestQuery, Valid] Query_ConstrainedDto $dto): void {}
+    public function asNames(#[RequestQuery, Valid] Query_NamesDto $dto): void {}
+    public function asRequiredName(#[RequestQuery] Query_RequiredNameDto $dto): void {}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -284,6 +310,66 @@ class RequestQueryTest extends TestCase
         [$dto] = $this->resolve('asConstrained', ['name' => 'Alice', 'page' => '2']);
         $this->assertSame('Alice', $dto->name);
         $this->assertSame(2, $dto->page);
+    }
+
+    // ── Field names: camelCase, snake_case, kebab-case ───────────────────────
+
+    public function test_field_found_by_exact_name(): void
+    {
+        [$dto] = $this->resolve('asNames', ['productId' => '7']);
+        $this->assertSame(7, $dto->productId);
+    }
+
+    public function test_field_found_by_snake_case_name(): void
+    {
+        [$dto] = $this->resolve('asNames', ['product_id' => '7', 'sort_by' => 'name']);
+        $this->assertSame(7, $dto->productId);
+        $this->assertSame('name', $dto->sortBy);
+    }
+
+    public function test_field_found_by_kebab_case_name(): void
+    {
+        [$dto] = $this->resolve('asNames', ['product-id' => '7', 'sort-by' => 'name']);
+        $this->assertSame(7, $dto->productId);
+        $this->assertSame('name', $dto->sortBy);
+    }
+
+    public function test_exact_name_wins_over_snake_case(): void
+    {
+        [$dto] = $this->resolve('asNames', ['product_id' => '1', 'productId' => '2']);
+        $this->assertSame(2, $dto->productId);
+    }
+
+    public function test_required_field_satisfied_by_snake_case_name(): void
+    {
+        [$dto] = $this->resolve('asRequiredName', ['product_id' => '3']);
+        $this->assertSame(3, $dto->productId);
+    }
+
+    public function test_required_field_absent_under_every_name_is_reported(): void
+    {
+        try {
+            $this->resolve('asRequiredName', ['productid' => '3']);
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertSame(['productId' => ['is required']], $e->getErrors());
+        }
+    }
+
+    public function test_constraint_error_keyed_by_declared_name(): void
+    {
+        try {
+            $this->resolve('asNames', ['product_id' => '0']);
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('productId', $e->getErrors());
+        }
+    }
+
+    public function test_nested_dto_fields_found_by_snake_case_name(): void
+    {
+        [$dto] = $this->resolve('asNames', ['range' => ['min_price' => '100']]);
+        $this->assertSame(100, $dto->range?->minPrice);
     }
 
     // ── LogicException for unsupported type ───────────────────────────────────
