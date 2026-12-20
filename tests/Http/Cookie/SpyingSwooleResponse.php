@@ -27,9 +27,14 @@ final class SpyingSwooleResponse extends \Swoole\Http\Response
     /** @var list<array<int, mixed>> Calls to the native cookie API, which must stay empty. */
     public array $cookieCalls = [];
 
-    public function header(string $key, array|string $value, bool $format = true): bool
+    /**
+     * `\Stringable` too: Swoole 6.3.2 widened the parent to `string|array|\Stringable`, and an
+     * override must take at least what the parent takes. Wider than 6.2's `array|string`,
+     * which an override may be, so one declaration fits both.
+     */
+    public function header(string $key, \Stringable|array|string $value, bool $format = true): bool
     {
-        $this->written[$key] = $value;
+        $this->written[$key] = $value instanceof \Stringable ? (string) $value : $value;
         return true;
     }
 

@@ -812,11 +812,13 @@ final class ParameterResolver
                     $inner = reset($val);
                     $val   = is_array($inner) && array_is_list($inner) ? $inner : [$inner];
                 }
-                $elementClass = $arrayAttr->newInstance()->class;
-                $collection   = [];
+                $elementClass  = $arrayAttr->newInstance()->class;
+                $collection    = [];
+                $elementFailed = false;
                 foreach ($val as $i => $item) {
                     if (!is_array($item)) {
                         $errors["{$key}[$i]"][] = 'must be an object';
+                        $elementFailed = true;
                         continue;
                     }
                     try {
@@ -827,9 +829,13 @@ final class ParameterResolver
                         $collection[] = $obj;
                     } catch (ValidationException $e) {
                         self::mergeErrors($errors, $e->getErrors());
+                        $elementFailed = true;
                     }
                 }
-                if ($validate) {
+                // The elements first, the list after: a failed element is not in $collection,
+                // so #[Size] or #[Assert] on the list would judge a list the client never sent —
+                // two bad items read as an empty list, 150 with 60 bad ones as 90.
+                if ($validate && !$elementFailed) {
                     foreach ($param->getAttributes(Constraint::class, ReflectionAttribute::IS_INSTANCEOF) as $attr) {
                         $constraint = $attr->newInstance();
                         if ($msg = $constraint->validate($collection, $name)) {
@@ -890,6 +896,7 @@ final class ParameterResolver
                 }
             }
 
+            $elementFailed = false;
             if (is_array($fieldValue) && ($param->getAttributes(ListOf::class)[0] ?? null)) {
                 foreach ($fieldValue as $i => $item) {
                     if (is_object($item)) {
@@ -897,9 +904,14 @@ final class ParameterResolver
                             self::runValidation($item, "{$key}[$i]");
                         } catch (ValidationException $e) {
                             self::mergeErrors($errors, $e->getErrors());
+                            $elementFailed = true;
                         }
                     }
                 }
+            }
+            if ($elementFailed) {
+                // As in hydration: the list's own constraints wait until its elements pass.
+                continue;
             }
 
             foreach ($param->getAttributes(Constraint::class, ReflectionAttribute::IS_INSTANCEOF) as $attr) {

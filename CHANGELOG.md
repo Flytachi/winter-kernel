@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [4.8.5] — 2026-12-20
+
+### Fixed
+
+- **The constraints of a `#[ListOf]` list (`#[Size]`, `#[Assert]`, …) wait until its
+  elements pass.** A failed element was dropped from the list before the list's own
+  constraints ran, so they judged a list the client never sent: two bad items in a
+  `#[Size(1, 100)]` list read as an empty one and added a false `size must be between 1 and
+  100`; 150 items with 60 bad ones read as 90 and hid the excess; an `#[Assert]` on the list
+  missed a duplicate whose other copy failed. Now, while an element has errors, only the
+  elements' errors are reported; the list's constraints run on the whole list once its
+  elements pass.
+
 ## [4.8.4] — 2026-12-20
 
 ### Fixed
@@ -914,7 +927,8 @@ boot.
 7. Optionally, regenerate the Docker files with `call cfg docker -f` to move to the
    `flytachi/winter` image.
 
-[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.4...HEAD
+[Unreleased]: https://github.com/flytachi/winter-kernel/compare/v4.8.5...HEAD
+[4.8.5]: https://github.com/flytachi/winter-kernel/compare/v4.8.4...v4.8.5
 [4.8.4]: https://github.com/flytachi/winter-kernel/compare/v4.8.3...v4.8.4
 [4.8.3]: https://github.com/flytachi/winter-kernel/compare/v4.8.2...v4.8.3
 [4.8.2]: https://github.com/flytachi/winter-kernel/compare/v4.8.1...v4.8.2

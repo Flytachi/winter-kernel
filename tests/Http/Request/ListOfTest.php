@@ -15,6 +15,7 @@ use Flytachi\Winter\Kernel\Http\Request\Validation\Min;
 use Flytachi\Winter\Kernel\Http\Request\Validation\NotBlank;
 use Flytachi\Winter\Kernel\Http\Request\Validation\Required;
 use Flytachi\Winter\Kernel\Http\Request\Validation\Size;
+use Flytachi\Winter\Kernel\Http\Request\Validation\Assert;
 use Flytachi\Winter\Kernel\Http\Request\Validation\Valid;
 use Flytachi\Winter\Kernel\Http\Request\Validation\ValidationException;
 use PHPUnit\Framework\TestCase;
@@ -138,6 +139,22 @@ class AO_InvoiceDto
     ) {}
 }
 
+/** A check of the whole list: no name twice */
+class AO_DistinctDto
+{
+    public function __construct(
+        #[ListOf(AO_ItemDto::class)]
+        #[Assert(self::class . '::distinctNames')]
+        public readonly array $items,
+    ) {}
+
+    public static function distinctNames(mixed $items, string $field): ?string
+    {
+        $names = array_map(fn(AO_ItemDto $item) => $item->name, $items);
+        return count($names) === count(array_unique($names)) ? null : 'must not repeat a name';
+    }
+}
+
 // ── Fixture controller ────────────────────────────────────────────────────────
 
 class ListOfFixture
@@ -148,6 +165,7 @@ class ListOfFixture
     public function rich(#[RequestJson] AO_RichOrderDto $body): void {}
     public function deep(#[RequestJson, Valid] AO_DeepOrderDto $body): void {}
     public function invoice(#[RequestJson, Valid] AO_InvoiceDto $body): void {}
+    public function distinct(#[RequestJson, Valid] AO_DistinctDto $body): void {}
     public function formOrder(#[RequestForm] AO_OrderDto $body): void {}
     public function formBounded(#[RequestForm, Valid] AO_BoundedDto $body): void {}
     public function xmlOrder(#[RequestXml] AO_OrderDto $body): void {}
@@ -478,6 +496,69 @@ class ListOfTest extends TestCase
             $this->fail('Expected ValidationException');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('items', $e->getErrors());
+        }
+    }
+
+    // ── The elements first, the list after ────────────────────────────────────
+
+    public function test_failed_elements_do_not_make_a_false_size_error(): void
+    {
+        // Two items, both bad: within Size(1, 5) — only the elements' errors are reported.
+        try {
+            $this->resolve('bounded', '{"items":[{"name":""},{"name":"","quantity":-1}]}');
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $errors = $e->getErrors();
+            $this->assertArrayHasKey('items[0].name', $errors);
+            $this->assertArrayHasKey('items[1].quantity', $errors);
+            $this->assertArrayNotHasKey('items', $errors);
+        }
+    }
+
+    public function test_list_constraint_waits_for_its_elements(): void
+    {
+        // Seven items over Size(max: 5), two of them bad: the elements are reported first…
+        $items = array_fill(0, 7, ['name' => 'X']);
+        $items[2] = ['name' => ''];
+        $items[5] = 'not an object';
+        try {
+            $this->resolve('bounded', json_encode(['items' => $items]));
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $errors = $e->getErrors();
+            $this->assertArrayHasKey('items[2].name', $errors);
+            $this->assertSame(['must be an object'], $errors['items[5]']);
+            $this->assertArrayNotHasKey('items', $errors);
+        }
+
+        // …and once they are fixed, the list's own size.
+        try {
+            $this->resolve('bounded', json_encode(['items' => array_fill(0, 7, ['name' => 'X'])]));
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('items', $e->getErrors());
+        }
+    }
+
+    public function test_assert_on_list_receives_every_element(): void
+    {
+        try {
+            $this->resolve('distinct', '{"items":[{"name":"A"},{"name":"B"},{"name":"A"}]}');
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $this->assertSame(['items' => ['must not repeat a name']], $e->getErrors());
+        }
+    }
+
+    public function test_assert_on_list_skipped_while_an_element_fails(): void
+    {
+        try {
+            $this->resolve('distinct', '{"items":[{"name":"A"},{"name":"A","quantity":-1}]}');
+            $this->fail('Expected ValidationException');
+        } catch (ValidationException $e) {
+            $errors = $e->getErrors();
+            $this->assertArrayHasKey('items[1].quantity', $errors);
+            $this->assertArrayNotHasKey('items', $errors);
         }
     }
 

@@ -107,7 +107,8 @@ final class SwooleRequest implements HttpRequest
      * with Swoole's own parsing on — its default — the extension consumes the header and
      * never adds it to `$request->header`. An application is free to turn it back on, and
      * then the header is gone inside the extension with no way to rebuild it, so Swoole's
-     * map is taken as-is: mangled names, last duplicate wins. A degraded answer on purpose
+     * map is taken as-is — before 6.3 mangled names and the last duplicate, from 6.3 the dot
+     * kept and the first duplicate. A degraded answer on purpose
      * — reporting no cookies at all is the worse one.
      *
      * Memoised: the header does not change during a request, and getCookie() would

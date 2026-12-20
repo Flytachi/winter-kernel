@@ -87,13 +87,20 @@ final class CookieSwooleE2ETest extends TestCase
     /**
      * An application is free to switch Swoole's parsing back on — it is a raw option like
      * any other. The raw header is then gone inside the extension and cannot be rebuilt, so
-     * the adapter falls back to Swoole's own map: mangled names, last duplicate wins. A
-     * degraded answer on purpose; silently reporting no cookies at all is the worse one.
+     * the adapter falls back to Swoole's own map. A degraded answer on purpose; silently
+     * reporting no cookies at all is the worse one.
+     *
+     * What that map holds is Swoole's: before 6.3 it mangled `my.sid` into `my_sid` and kept
+     * the last duplicate; from 6.3 it keeps the dot and the first duplicate — the FPM answer.
      */
     public function test_swooles_own_parsing_degrades_rather_than_empties(): void
     {
+        $expected = version_compare(SWOOLE_VERSION, '6.3.0', '>=')
+            ? ['sid' => 'abc', 'my.sid' => '1']
+            : ['sid' => 'abc', 'my_sid' => '2'];
+
         self::assertSame(
-            ['sid' => 'abc', 'my_sid' => '2'],
+            $expected,
             $this->serve('sid=abc; my.sid=1; my.sid=2', "->set('http_parse_cookie', true)"),
         );
     }
