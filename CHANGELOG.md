@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **`make service` marks the new class `#[Singleton]`**, as `make repository` already does:
+  a service holds no request state, so the container keeps one instance of it.
+
 ## [4.8.5] — 2026-12-21
 
 ### Fixed
